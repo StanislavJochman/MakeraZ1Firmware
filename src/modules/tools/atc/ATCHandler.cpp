@@ -1592,8 +1592,8 @@ void ATCHandler::on_config_reload(void *argument)
 	}
 	
 	// manual tool change position (machine coordinates)
-	// X defaults to the middle of the X travel (soft endstop min to max -1), Y to the previous fixed position
-	float travel_x_min = THEKERNEL->config->value(CHECKSUM("soft_endstop"), CHECKSUM("x_min"))->by_default(-371.0F)->as_number();
+	// X defaults to the middle of the X travel (-371 to -1), Y to the previous fixed position
+	const float travel_x_min = -371.0F;	// X travel of the Z1
 	this->manual_change_x = THEKERNEL->config->value(coordinate_checksum, manual_change_x_checksum)->by_default((travel_x_min + -1.0F) / 2.0F)->as_number();
 	this->manual_change_y = THEKERNEL->config->value(coordinate_checksum, manual_change_y_checksum)->by_default(this->anchor1_y + this->toolrack_offset_y)->as_number();
 
