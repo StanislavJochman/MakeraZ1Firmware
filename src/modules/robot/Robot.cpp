@@ -100,10 +100,6 @@
 #define anchor1_x_checksum		           CHECKSUM("anchor1_x")
 #define anchor1_y_checksum			       CHECKSUM("anchor1_y")
 
-#define soft_endstop_checksum              CHECKSUM("soft_endstop")
-#define xmin_checksum                      CHECKSUM("x_min")
-#define ymin_checksum                      CHECKSUM("y_min")
-#define zmin_checksum                      CHECKSUM("z_min")
 
 #define PI 3.14159265358979323846F // force to be float, do not use M_PI
 
@@ -339,15 +335,6 @@ void Robot::load_config()
 
     //this->clearToolOffset();
 
-    soft_endstop_enabled= THEKERNEL->config->value(soft_endstop_checksum, enable_checksum)->by_default(true)->as_bool();
-    soft_endstop_halt = THEKERNEL->config->value(soft_endstop_checksum, halt_checksum)->by_default(true)->as_bool();
-
-    soft_endstop_max[X_AXIS]= -1;
-    soft_endstop_max[Y_AXIS]= -1;
-    soft_endstop_max[Z_AXIS]= -1;
-    soft_endstop_min[X_AXIS] = THEKERNEL->config->value(soft_endstop_checksum, xmin_checksum)->by_default(-371.0F)->as_number();
-    soft_endstop_min[Y_AXIS] = THEKERNEL->config->value(soft_endstop_checksum, ymin_checksum)->by_default(-250.0F)->as_number();
-    soft_endstop_min[Z_AXIS] = THEKERNEL->config->value(soft_endstop_checksum, zmin_checksum)->by_default(-135.0F)->as_number();
 }
 
 uint8_t Robot::register_motor(StepperMotor *motor)
@@ -978,27 +965,7 @@ void Robot::on_gcode_received(void *argument)
                 }
                 break;
 
-            case 211: // M211 Sn turns soft endstops on/off
-                if(gcode->has_letter('S')) {
-                    soft_endstop_enabled= gcode->get_uint('S') == 1;
-                }else{
-                    gcode->stream->printf("Soft endstops are %s", soft_endstop_enabled ? "Enabled" : "Disabled");
-                    for (int i = X_AXIS; i <= Z_AXIS; ++i) {
-                        if(isnan(soft_endstop_min[i])) {
-                            gcode->stream->printf(",%c min is disabled", 'X'+i);
-                        } else {
-                        	gcode->stream->printf(",%c min = %1.3f", 'X'+i, soft_endstop_min[i]);
-                        }
-                        if(isnan(soft_endstop_max[i])) {
-                            gcode->stream->printf(",%c max is disabled", 'X'+i);
-                        } else {
-                        	gcode->stream->printf(",%c max = %1.3f", 'X'+i, soft_endstop_max[i]);
-                        }
-                        if(!is_homed(i)) {
-                            gcode->stream->printf(",%c axis is not homed", 'X'+i);
-                        }                     }
-                    gcode->stream->printf("\n");
-                }
+            case 211: // M211: soft endstops were removed from this firmware, accepted and ignored so senders do not fail
                 break;
 
             case 220: // M220 - speed override percentage
@@ -1490,47 +1457,6 @@ bool Robot::append_milestone(const float target[], float rate_mm_s, unsigned int
     if(compensationTransform) {
         // some compensation strategies can transform XYZ, some just change Z
         compensationTransform(transformed_target, false, false);
-    }
-
-    // check soft endstops only for homed axis that are enabled
-    if(soft_endstop_enabled && !THEKERNEL->is_zprobing()) {
-    	float soft_endstop_min_backup = soft_endstop_min[Y_AXIS];
-    	if(((MAKERA_Z1 == THEKERNEL->factory_set->MachineModel)||(MAKERA_Z1Pro == THEKERNEL->factory_set->MachineModel)) && THEKERNEL->axis_is_on[A_AXIS])
-    	{
-    		soft_endstop_min[Y_AXIS] = -160;
-    	}
-        for (int i = 0; i <= Z_AXIS; ++i) {
-            if(!is_homed(i)) continue;
-            if( (!isnan(soft_endstop_min[i]) && transformed_target[i] < soft_endstop_min[i]) || (!isnan(soft_endstop_max[i]) && transformed_target[i] > soft_endstop_max[i]) ) {
-                if(soft_endstop_halt) {
-                    if(THEKERNEL->is_grbl_mode()) {
-                        THEKERNEL->streams->printf("error:");
-                    }else{
-                        THEKERNEL->streams->printf("Error: ");
-                    }
-
-                    THEKERNEL->streams->printf("Soft Endstop %c was exceeded - reset or $X or M999 required\n", i+'X');
-                    THEKERNEL->set_halt_reason(SOFT_LIMIT);
-                    THEKERNEL->call_event(ON_HALT, nullptr);
-                    return false;
-
-                //} else if(soft_endstop_truncate) {
-                    // TODO VERY hard to do need to go back and change the target, and calculate intercept with the edge
-                    // and store all preceding vectors that have on eor more points ourtside of bounds so we can create a propper clip against the boundaries
-
-                } else {
-                    // ignore it
-                    if(THEKERNEL->is_grbl_mode()) {
-                        THEKERNEL->streams->printf("error:");
-                    }else{
-                        THEKERNEL->streams->printf("Error: ");
-                    }
-                    THEKERNEL->streams->printf("Soft Endstop %c was exceeded - entire move ignored\n", i+'X');
-                    return false;
-                }
-            }
-        }
-        soft_endstop_min[Y_AXIS] = soft_endstop_min_backup;
     }
 
 
